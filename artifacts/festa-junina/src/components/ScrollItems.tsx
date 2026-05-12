@@ -215,8 +215,18 @@ export default function ScrollItems() {
         overflow: "hidden",
       }}
     >
-      {/* Inline keyframes */}
+      {/* Inline keyframes + responsive grid */}
       <style>{`
+        .items-grid {
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
+          gap: 28px;
+          max-width: 1100px;
+          margin: 0 auto;
+        }
+        @media (max-width: 600px) {
+          .items-grid { grid-template-columns: 1fr; }
+        }
         @keyframes glowPulse {
           0%,100% { transform: scale(1); opacity: 0.6; }
           50%      { transform: scale(1.3); opacity: 1; }
@@ -276,16 +286,8 @@ export default function ScrollItems() {
         />
       </div>
 
-      {/* Grid */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(255px, 1fr))",
-          gap: 28,
-          maxWidth: 1100,
-          margin: "0 auto",
-        }}
-      >
+      {/* Grid — 2 columns on desktop, 1 on mobile (via .items-grid CSS class above) */}
+      <div className="items-grid">
         {items.map((item, i) => (
           <ItemCard key={i} item={item} idx={i} />
         ))}

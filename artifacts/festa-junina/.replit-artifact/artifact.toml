@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Festa Junina 3D"
+version = "1.0.0"
+id = "artifacts/festa-junina"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21241
+
+[services.development]
+run = "pnpm --filter @workspace/festa-junina run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/festa-junina", "run", "build" ]
+publicDir = "artifacts/festa-junina/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21241"
+BASE_PATH = "/"

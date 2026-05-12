@@ -1,36 +1,44 @@
-# [Project name]
+# Festa Junina 3D
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+An animated Festa Junina (Brazilian June Festival) invitation page with parallax 3D effects, a flying hat, animated items section, and a guest confirmation form.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- `pnpm --filter @workspace/festa-junina run dev` — run the Vite dev server
+- `pnpm --filter @workspace/festa-junina run typecheck` — type-check the frontend
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Frontend: React 19 + Vite 7
+- Animation: CSS 3D transforms, `perspective`, `translateZ`, RAF + lerp scroll smoothing
+- Fonts: Boogaloo (display), Nunito (body) via Google Fonts
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/festa-junina/src/pages/Home.tsx` — root page, assembles all sections
+- `artifacts/festa-junina/src/components/HeroParallax.tsx` — 7-layer CSS 3D parallax hero (stars, moon, hills, buildings, flags, campfire, balloons)
+- `artifacts/festa-junina/src/components/FlyingHatCSS.tsx` — CSS/SVG hat that flies across on scroll (fixed position, RAF + lerp)
+- `artifacts/festa-junina/src/components/ScrollItems.tsx` — CSS 3D cards (corn, accordion, balloon, campfire) with IntersectionObserver entrance
+- `artifacts/festa-junina/src/components/GuestForm.tsx` — form + guest list (localStorage-backed)
+- `artifacts/festa-junina/src/index.css` — global keyframes and font imports
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Pure CSS 3D (no WebGL/Three.js) — Replit's sandbox doesn't support WebGL contexts reliably. CSS `perspective` + `translateZ` + JS scroll with `lerp` produces equivalent visual quality and works everywhere.
+- Single RAF loop per component with lerp smoothing (factor ~0.07) gives buttery scroll feel.
+- `IntersectionObserver` triggers CSS 3D entrance animations on scroll items — no scroll listener overhead.
+- `position: fixed` on the flying hat with `pointer-events: none` so it never blocks user interaction.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Full-screen animated hero with 7 parallax depth layers (dark night sky → campfire glow)
+- Glowing moon, 200+ twinkling stars, double row of swinging bandeirinhas
+- Campfire with multi-layer CSS flame animations and smoke
+- Floating balloons that drift upward over time
+- Caipira hat (SVG) that flies and spins across the viewport as you scroll
+- Items section: 4 CSS 3D cards (milho, sanfona, balão, fogueira) that rotate in on scroll
+- Guest confirmation form with confetti and toast notification
 
 ## User preferences
 
@@ -38,8 +46,6 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
-
-## Pointers
-
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- WebGL is unavailable in the Replit preview sandbox — use CSS 3D transforms instead of Three.js.
+- Each parallax layer needs `will-change: transform` and `backfaceVisibility: hidden` for GPU compositing.
+- The `@` alias resolves to `artifacts/festa-junina/src/` — configured in `vite.config.ts`.

@@ -1,16 +1,136 @@
 /**
- * Flying CSS 3D hat that sweeps across the screen as the user scrolls.
- * Pure CSS perspective + transforms — no WebGL.
+ * Flying 3D hat — built with CSS transform-style:preserve-3d.
+ * Real geometry: 12-panel cylinder body + flat top disc + brim disc + red band.
+ * Flies across the viewport on scroll with full 3D spin.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 function lerp(a: number, b: number, t: number) { return a + (b - a) * t; }
 function clamp(v: number, lo: number, hi: number) { return Math.max(lo, Math.min(hi, v)); }
 
+const N   = 12;          // number of cylinder panels
+const R   = 36;          // body cylinder radius (px)
+const H   = 96;          // body cylinder height (px)
+const BR  = 68;          // brim radius (px)
+const BH  = 22;          // red band height (px)
+const PW  = +(2 * R * Math.tan(Math.PI / N)).toFixed(2); // panel width
+
+// Panel colours: simulate a light source from upper-left-front
+function panelColor(i: number) {
+  const angle = (i / N) * Math.PI * 2;   // panel facing angle
+  const lit   = (Math.cos(angle) * 0.5 + 0.5);   // 0 = back, 1 = front
+  const l     = Math.round(28 + lit * 32);         // lightness 28–60 %
+  const s     = Math.round(62 + lit * 12);         // saturation 62–74 %
+  return `hsl(43,${s}%,${l}%)`;
+}
+
+function Hat3D() {
+  const panels  = Array.from({ length: N }, (_, i) => i);
+  const bandPanels = Array.from({ length: N }, (_, i) => i);
+
+  return (
+    /* Hat group — centred on its own origin */
+    <div style={{ position: "relative", width: 0, height: 0 }}>
+
+      {/* ── Body cylinder panels ── */}
+      {panels.map(i => {
+        const deg = (i / N) * 360;
+        const col = panelColor(i);
+        return (
+          <div key={`p${i}`} style={{
+            position   : "absolute",
+            width      : PW,
+            height     : H,
+            background : `linear-gradient(90deg, ${col}cc 0%, ${col} 50%, ${col}bb 100%)`,
+            transform  : `rotateY(${deg}deg) translateZ(${R}px) translateX(-${PW / 2}px) translateY(-${H / 2}px)`,
+            backfaceVisibility: "hidden",
+          }}/>
+        );
+      })}
+
+      {/* ── Top cap disc ── */}
+      <div style={{
+        position     : "absolute",
+        width        : R * 2,
+        height       : R * 2,
+        borderRadius : "50%",
+        background   : "radial-gradient(circle at 38% 38%, #F0CC50, #C8A020 70%, #A07818)",
+        transform    : `translateY(-${H / 2}px) translateX(-${R}px) translateZ(0px) rotateX(90deg)`,
+        boxShadow    : "inset 0 0 12px rgba(0,0,0,.3)",
+      }}/>
+
+      {/* ── Brim disc ── */}
+      <div style={{
+        position     : "absolute",
+        width        : BR * 2,
+        height       : BR * 2,
+        borderRadius : "50%",
+        background   : "radial-gradient(ellipse at 38% 35%, #E8C040 0%, #C8A020 55%, #A07818 100%)",
+        transform    : `translateY(${H / 2}px) translateX(-${BR}px) translateZ(0px) rotateX(90deg)`,
+        boxShadow    : "inset 0 -8px 18px rgba(0,0,0,.35), inset 0 4px 8px rgba(255,230,100,.25)",
+      }}/>
+
+      {/* ── Brim underside (darker) ── */}
+      <div style={{
+        position     : "absolute",
+        width        : BR * 2,
+        height       : BR * 2,
+        borderRadius : "50%",
+        background   : "radial-gradient(ellipse at 50% 50%, #9A7010, #70500A)",
+        transform    : `translateY(${H / 2}px) translateX(-${BR}px) translateZ(-1px) rotateX(90deg)`,
+      }}/>
+
+      {/* ── Red band panels ── */}
+      {bandPanels.map(i => {
+        const deg    = (i / N) * 360;
+        const litB   = (Math.cos((i / N) * Math.PI * 2) * 0.5 + 0.5);
+        const lB     = Math.round(30 + litB * 20);
+        return (
+          <div key={`b${i}`} style={{
+            position     : "absolute",
+            width        : PW + 0.5,
+            height       : BH,
+            background   : `hsl(5,68%,${lB}%)`,
+            transform    : `rotateY(${deg}deg) translateZ(${R + 0.5}px) translateX(-${PW / 2}px) translateY(-${H / 2 - (H - BH) / 2}px)`,
+            backfaceVisibility: "hidden",
+          }}/>
+        );
+      })}
+
+      {/* ── Gold dots on band (flat SVG, z-layered on top of band) ── */}
+      {Array.from({ length: N }).map((_, i) => {
+        const deg = (i / N) * 360 + 360 / (N * 2);
+        return (
+          <div key={`dot${i}`} style={{
+            position     : "absolute",
+            width        : 7,
+            height       : 7,
+            borderRadius : "50%",
+            background   : "#F5C518",
+            boxShadow    : "0 0 4px rgba(245,197,24,.8)",
+            transform    : `rotateY(${deg}deg) translateZ(${R + 1.5}px) translateX(-3.5px) translateY(-${H / 2 - (H - BH) / 2 - BH / 2 + 3}px)`,
+          }}/>
+        );
+      })}
+
+      {/* ── Straw texture lines on body (inner SVG, rendered as overlay) ── */}
+      <div style={{
+        position     : "absolute",
+        width        : R * 2,
+        height       : H,
+        transform    : `translateX(-${R}px) translateY(-${H / 2}px) translateZ(${R + 0.1}px)`,
+        background   : "repeating-linear-gradient(0deg, transparent 0px, transparent 10px, rgba(160,120,10,.18) 10px, rgba(160,120,10,.18) 11px)",
+        pointerEvents: "none",
+      }}/>
+    </div>
+  );
+}
+
 export default function FlyingHat() {
-  const hatRef   = useRef<HTMLDivElement>(null);
+  const wrapRef  = useRef<HTMLDivElement>(null);  // handles translate + scale
+  const hatRef   = useRef<HTMLDivElement>(null);  // handles rotateY + rotateZ
   const rawP     = useRef(0);
-  const smoothP  = useRef(-0.1);
+  const smoothP  = useRef(-0.12);
 
   useEffect(() => {
     const onScroll = () => {
@@ -21,33 +141,29 @@ export default function FlyingHat() {
 
     let rafId: number;
     const tick = () => {
-      smoothP.current = lerp(smoothP.current, rawP.current, 0.06);
+      smoothP.current = lerp(smoothP.current, rawP.current, 0.055);
       const p = smoothP.current;
-      const hat = hatRef.current;
-      if (hat) {
-        if (p <= 0.01 || p >= 0.99) {
-          hat.style.opacity = "0";
-          hat.style.pointerEvents = "none";
-        } else {
-          // path: enters left, arcs upward in the middle, exits right
-          const tx  = (-55 + p * 110).toFixed(2);              // vw
-          const arc = (Math.sin(p * Math.PI) * 22).toFixed(2); // vh upward
-          const ry  = (p * 1440).toFixed(1);                   // spin around Y
-          const rz  = (Math.sin(p * Math.PI * 2.5) * 18).toFixed(1); // wobble
-          const rx  = (Math.sin(p * Math.PI * 3) * 12).toFixed(1);   // tilt
-          const sc  = (Math.sin(p * Math.PI) * 1.3).toFixed(3);
-          hat.style.opacity   = `${Math.min(p * 8, 1) * Math.min((1-p)*8, 1)}`;
-          hat.style.transform = `
-            translateX(${tx}vw)
-            translateY(calc(50vh - ${arc}vh))
-            perspective(600px)
-            rotateY(${ry}deg)
-            rotateZ(${rz}deg)
-            rotateX(${rx}deg)
-            scale(${sc})
-          `;
-        }
+      const wrap = wrapRef.current;
+      const hat  = hatRef.current;
+      if (!wrap || !hat) { rafId = requestAnimationFrame(tick); return; }
+
+      if (p <= 0.005 || p >= 0.995) {
+        wrap.style.opacity = "0";
+        rafId = requestAnimationFrame(tick); return;
       }
+
+      const arc   = Math.sin(p * Math.PI);
+      const tx    = -52 + p * 104;                 // -52vw → +52vw
+      const ty    = -(arc * 28);                   // arc upward
+      const ry    = p * 1440;                      // full spin around Y
+      const rz    = Math.sin(p * Math.PI * 2.5) * 14;
+      const rx    = Math.sin(p * Math.PI * 3) * 8;
+      const sc    = arc * 1.35;
+
+      wrap.style.opacity   = `${Math.min(p * 10, 1) * Math.min((1 - p) * 10, 1)}`;
+      wrap.style.transform = `translateX(${tx}vw) translateY(calc(48vh + ${ty}vh)) scale(${sc.toFixed(3)})`;
+      hat.style.transform  = `rotateY(${ry.toFixed(1)}deg) rotateZ(${rz.toFixed(1)}deg) rotateX(${rx.toFixed(1)}deg)`;
+
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
@@ -58,82 +174,32 @@ export default function FlyingHat() {
   }, []);
 
   return (
-    <>
-      <style>{`
-        @keyframes hatGlow {
-          from { filter: drop-shadow(0 4px 18px rgba(212,168,42,.5)) drop-shadow(0 0 8px rgba(245,197,24,.3)); }
-          to   { filter: drop-shadow(0 6px 28px rgba(212,168,42,.8)) drop-shadow(0 0 18px rgba(245,197,24,.6)); }
-        }
-      `}</style>
-
-      {/* Fixed overlay — pointer-events: none so it doesn't block interaction */}
+    /* Fixed fullscreen overlay — pointer-events:none */
+    <div style={{ position: "fixed", inset: 0, zIndex: 999, pointerEvents: "none", overflow: "hidden" }}>
+      {/* translate + scale wrapper */}
       <div
+        ref={wrapRef}
         style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          width: "100vw",
-          height: "100vh",
-          zIndex: 999,
-          pointerEvents: "none",
-          overflow: "hidden",
+          position      : "absolute",
+          top           : 0,
+          left          : 0,
+          opacity       : 0,
+          willChange    : "transform, opacity",
         }}
       >
-        {/* The hat itself */}
+        {/* rotation wrapper — preserve-3d, with perspective on it so children get depth */}
         <div
           ref={hatRef}
           style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            opacity: 0,
-            transformOrigin: "center center",
-            animation: "hatGlow 1.8s ease-in-out infinite alternate",
-            willChange: "transform, opacity",
+            perspective     : "520px",
+            perspectiveOrigin: "50% 50%",
+            transformStyle  : "preserve-3d",
+            willChange      : "transform",
           }}
         >
-          {/* SVG hat — caipira style */}
-          <svg
-            width="160"
-            height="160"
-            viewBox="0 0 160 160"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            {/* Brim shadow */}
-            <ellipse cx="80" cy="105" rx="72" ry="12" fill="rgba(0,0,0,.3)" />
-            {/* Brim */}
-            <ellipse cx="80" cy="98" rx="70" ry="14" fill="#B8941C" />
-            <ellipse cx="80" cy="95" rx="68" ry="12" fill="#D4A82A" />
-            <ellipse cx="80" cy="93" rx="66" ry="10" fill="#C8A030" />
-            {/* Body */}
-            <path d="M38 92 L48 20 L112 20 L122 92 Z" fill="#D4A82A" />
-            <path d="M40 92 L50 22 L110 22 L120 92 Z" fill="#C8A030" />
-            {/* Shading stripes on body */}
-            {[30,42,54,66,78].map((y, i) => (
-              <line key={i} x1={42+i*2} y1={y} x2={118-i*2} y2={y} stroke="#B8941C" strokeWidth="1.2" opacity="0.6"/>
-            ))}
-            {/* Top flat cap */}
-            <ellipse cx="80" cy="22" rx="32" ry="8" fill="#C0A020" />
-            <ellipse cx="80" cy="20" rx="30" ry="6" fill="#D4A82A" />
-            {/* Red band */}
-            <path d="M42 75 L44 62 L116 62 L118 75 Z" fill="#C0392B" />
-            <path d="M42 75 L44 62 L116 62 L118 75 Z" fill="none" stroke="#E05030" strokeWidth="0.5"/>
-            {/* Gold dots on band */}
-            {Array.from({ length: 10 }).map((_, i) => (
-              <circle key={i} cx={50 + i * 7} cy={68} r="3" fill="#F5C518" opacity="0.9" />
-            ))}
-            {/* Checkered pattern on band */}
-            {Array.from({ length: 5 }).map((_, i) => (
-              <rect key={i} x={47 + i * 14} y="62" width="7" height="13" fill="rgba(255,255,255,.15)" />
-            ))}
-            {/* Highlight on brim */}
-            <ellipse cx="60" cy="88" rx="20" ry="4" fill="rgba(255,255,255,.18)" />
-            {/* Light reflection on body */}
-            <path d="M55 30 Q60 25 65 30 L65 70 Q60 68 55 70 Z" fill="rgba(255,255,255,.12)" />
-          </svg>
+          <Hat3D />
         </div>
       </div>
-    </>
+    </div>
   );
 }

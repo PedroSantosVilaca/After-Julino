@@ -1,6 +1,5 @@
 import HeroParallax from "@/components/HeroParallax";
 import FlyingHat from "@/components/FlyingHatCSS";
-import ScrollItems from "@/components/ScrollItems";
 import GuestForm from "@/components/GuestForm";
 
 export default function Home() {
@@ -8,7 +7,6 @@ export default function Home() {
     <div style={{ background: "#FDF4E3", overflowX: "hidden" }}>
       <FlyingHat />
       <HeroParallax />
-      <ScrollItems />
       <GuestForm />
       <footer
         style={{

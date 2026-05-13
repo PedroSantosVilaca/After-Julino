@@ -10,7 +10,8 @@ out-tsc
 
 # dependencies
 node_modules
-
+.env
+dist
 # IDEs and editors
 /.idea
 .project

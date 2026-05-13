@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
+import { supabase } from "@/lib/supabase";
 
-type Guest = { nome: string; item: string; cor: string };
+type Guest = { id: string; nome: string; item: string; cor: string };
 
 const CORES = [
   "#E91E8C","#C0392B","#2E8B3A","#E8650A","#0D1B4B","#9B59B6","#16A085","#D4AC0D",
@@ -55,10 +56,9 @@ function ConfettiPiece({ x, color }: { x: number; color: string }) {
 }
 
 export default function GuestForm() {
-  const [guests, setGuests] = useState<Guest[]>(() => {
-    try { return JSON.parse(localStorage.getItem("festaJunina") || "[]"); }
-    catch { return []; }
-  });
+  const [guests, setGuests]       = useState<Guest[]>([]);
+  const [loading, setLoading]     = useState(true);
+  const [saving, setSaving]       = useState(false);
   const [nome, setNome]           = useState("");
   const [item, setItem]           = useState("");
   const [nomeError, setNomeError] = useState(false);
@@ -67,9 +67,41 @@ export default function GuestForm() {
   const [confetti, setConfetti]   = useState<{ x: number; color: string }[]>([]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // --- Buscar convidados do Supabase ---
   useEffect(() => {
-    localStorage.setItem("festaJunina", JSON.stringify(guests));
-  }, [guests]);
+    fetchGuests();
+
+    // Atualização em tempo real: qualquer mudança na tabela atualiza a lista
+    const channel = supabase
+      .channel("guests-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "guests" },
+        () => fetchGuests()
+      )
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, []);
+
+  async function fetchGuests() {
+    const { data, error } = await supabase
+      .from("guests")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Erro ao buscar convidados:", error.message);
+    } else {
+      // Garante que cada convidado tem uma cor (compatibilidade com registros antigos)
+      const withColors = (data ?? []).map((g, i) => ({
+        ...g,
+        cor: g.cor ?? getColor(i),
+      }));
+      setGuests(withColors);
+    }
+    setLoading(false);
+  }
 
   function showToast(msg: string) {
     setToast(msg);
@@ -86,22 +118,46 @@ export default function GuestForm() {
     setTimeout(() => setConfetti([]), 1500);
   }
 
-  function confirm() {
+  // --- Salvar novo convidado no Supabase ---
+  async function confirm() {
     let valid = true;
     if (!nome.trim()) { setNomeError(true);  valid = false; } else setNomeError(false);
     if (!item)        { setItemError(true);  valid = false; } else setItemError(false);
     if (!valid) return;
 
-    const idx = guests.length;
-    setGuests(prev => [{ nome: nome.trim(), item, cor: getColor(idx) }, ...prev]);
+    setSaving(true);
+
+    const novaCor = getColor(guests.length);
+    const { error } = await supabase
+      .from("guests")
+      .insert([{ nome: nome.trim(), item, cor: novaCor }]);
+
+    setSaving(false);
+
+    if (error) {
+      showToast("Erro ao salvar. Tente novamente! 😢");
+      console.error("Erro ao inserir convidado:", error.message);
+      return;
+    }
+
     setNome("");
     setItem("");
     fireConfetti();
     showToast(`${nome.trim()} confirmado(a)! Vai ser incrível! 🎉`);
+    // fetchGuests() é chamado automaticamente pelo canal realtime
   }
 
-  function remove(idx: number) {
-    setGuests(prev => prev.filter((_, i) => i !== idx));
+  // --- Remover convidado do Supabase ---
+  async function remove(id: string) {
+    const { error } = await supabase
+      .from("guests")
+      .delete()
+      .eq("id", id);
+
+    if (error) {
+      console.error("Erro ao remover convidado:", error.message);
+    }
+    // fetchGuests() é chamado automaticamente pelo canal realtime
   }
 
   const inputStyle = (err: boolean): React.CSSProperties => ({
@@ -231,15 +287,17 @@ export default function GuestForm() {
           {/* Submit */}
           <button
             onClick={confirm}
+            disabled={saving}
             style={{
               width:"100%", padding:16,
-              background:"#C0392B", color:"#fff",
+              background: saving ? "#aaa" : "#C0392B", color:"#fff",
               fontFamily:"'Boogaloo',cursive", fontSize:"1.5rem", letterSpacing:1,
-              border:"none", borderRadius:12, cursor:"pointer",
-              boxShadow:"0 5px 0 #8B1A12",
+              border:"none", borderRadius:12, cursor: saving ? "not-allowed" : "pointer",
+              boxShadow: saving ? "0 5px 0 #888" : "0 5px 0 #8B1A12",
               transition:"transform .15s, box-shadow .15s",
             }}
             onMouseEnter={e => {
+              if (saving) return;
               (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-2px)";
               (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 7px 0 #8B1A12";
             }}
@@ -248,7 +306,7 @@ export default function GuestForm() {
               (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 5px 0 #8B1A12";
             }}
           >
-            Confirmar Presença!
+            {saving ? "Salvando..." : "Confirmar Presença!"}
           </button>
         </div>
       </div>
@@ -268,7 +326,11 @@ export default function GuestForm() {
           </span>
         </div>
 
-        {guests.length === 0 ? (
+        {loading ? (
+          <div style={{ textAlign:"center", padding:"50px 20px", color:"#aaa", fontFamily:"'Nunito',sans-serif" }}>
+            Carregando convidados...
+          </div>
+        ) : guests.length === 0 ? (
           <div style={{
             textAlign:"center", padding:"50px 20px",
             background:"#fff", borderRadius:16,
@@ -282,8 +344,8 @@ export default function GuestForm() {
           </div>
         ) : (
           <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
-            {guests.map((g, i) => (
-              <div key={i} style={{
+            {guests.map((g) => (
+              <div key={g.id} style={{
                 background:"#fff", borderRadius:14, padding:"16px 20px",
                 display:"flex", alignItems:"center", gap:16,
                 boxShadow:"0 3px 12px rgba(0,0,0,.07)",
@@ -308,7 +370,7 @@ export default function GuestForm() {
                   </div>
                 </div>
                 <button
-                  onClick={() => remove(i)}
+                  onClick={() => remove(g.id)}
                   style={{
                     background:"none", border:"2px solid #e0d5c8", color:"#bbb",
                     width:36, height:36, borderRadius:"50%", cursor:"pointer",
